@@ -6,14 +6,14 @@ import { noise3 } from "./noise.ts";
 
 export const M = {
   NONE: 0, ENAMEL: 1, APRON: 2, STEEL: 3, GLASS: 4, RUBBER: 5, BREAD: 6, BOARD: 7,
-  COUNTER: 8, FLOUR: 9, PAPER: 10, CERAMIC: 11, BULB: 12, RED: 13, BEZEL: 14,
+  COUNTER: 8, FLOUR: 9, PAPER: 10, CERAMIC: 11, BULB: 12, RED: 13, BEZEL: 14, FLAG: 15, CRUMB: 16,
 } as const;
 
 export let MAT = 0;
 
 // ---- poses ----
 // Head tipped back and to one side: chin up, proud.
-export const HEAD = frame(0.0, 0.87, 0.03, 0.08, -0.16, 0.13);
+export const HEAD = frame(0.0, 0.87, 0.03, 0.1, -0.2, 0.18);
 // Board hoisted overhead, dipping toward screen-right where the loaf is sliding off.
 export const BOARD = frame(0.02, 1.2, 0.14, 0.0, 0.1, -0.13);
 
@@ -28,9 +28,10 @@ const EL_R = elbow(SH_R, HAND_R, 1);
 
 // Crumbs and flour flakes falling from the drooping end of the loaf.
 export const CRUMBS: [number, number, number, number][] = [
-  [...toWorld(BOARD, 0.56, -0.2, 0.03), 0.018],
-  [...toWorld(BOARD, 0.6, -0.36, -0.02), 0.013],
-  [...toWorld(BOARD, 0.53, -0.5, 0.05), 0.01],
+  [...toWorld(BOARD, 0.47, -0.08, 0.05), 0.016],
+  [...toWorld(BOARD, 0.52, -0.25, -0.01), 0.013],
+  [...toWorld(BOARD, 0.46, -0.42, 0.06), 0.011],
+  [...toWorld(BOARD, 0.55, -0.58, 0.02), 0.009],
 ] as [number, number, number, number][];
 
 // Bounding spheres of every group in `map` (cx, cy, cz, r): the renderer skips rays that miss them all.
@@ -63,25 +64,52 @@ function arm(x: number, y: number, z: number, s: number[], e: number[], h: numbe
 
 // ---- loaf in board-local coordinates ----
 export let LOAF_GROOVE = 1;
+const LEAN = 0.32, LEAN_C = Math.cos(LEAN), LEAN_S = Math.sin(LEAN);
 export function loafLocal(x: number, y: number, z: number): number {
-  // Main dome, leaning toward the sagging side.
-  const sx = x + 0.1 - 0.32 * (y - 0.03);
-  const dome = sdEllipsoid(sx, y - 0.16, z, 0.22, 0.165, 0.155);
-  // Collapsed half, flattening out toward the low edge.
-  const sag = sdEllipsoid(x - 0.2, y - 0.07, z - 0.005, 0.23, 0.075, 0.148);
-  // The part that has already slid over the edge, drooping.
-  const lip = sdEllipsoid(x - 0.45, y + 0.015, z + 0.005, 0.11, 0.09, 0.125);
-  const drip = sdEllipsoid(x - 0.5, y + 0.1, z - 0.01, 0.06, 0.08, 0.07);
-  let d = smin(smin(dome, sag, 0.12), smin(lip, drip, 0.07), 0.09);
-  // Flat bottom where it sits on the board; free to droop past the edge.
-  d = smax(d, 0.026 - y - Math.max(0, x - 0.38) * 3.5, 0.02);
-  // Baker's score along the top of the dome: an opened "ear".
-  const g = sdCapsule(sx, y, z, -0.2, 0.3, -0.06, 0.1, 0.28, 0.06, 0.024);
-  LOAF_GROOVE = g;
-  d = smax(d, -g, 0.025);
+  // A tall boule that rose crooked: it leans like a tower toward the low end of the board.
+  // A round boule tipped over toward the low end: rotate about a pivot on the board.
+  const qx = x - 0.3, qy = y - 0.02;
+  const sx = LEAN_C * qx - LEAN_S * qy + 0.13, dy = LEAN_S * qx + LEAN_C * qy - 0.17;
+  const dome = sdEllipsoid(sx, dy, z, 0.225, 0.19, 0.2);
+  // Lopsided: the leaning shoulder ballooned higher than the other...
+  const bulge = sdEllipsoid(sx - 0.09, dy - 0.055, z, 0.145, 0.14, 0.17);
+  // ...and the overhang has slumped down over the board's edge.
+  const slump = sdEllipsoid(x - 0.46, y - 0.0, z - 0.005, 0.08, 0.1, 0.14);
+  let d = smin(smin(dome, bulge, 0.06), slump, 0.08);
+  // Flat bottom where it sits on the board.
+  d = smax(d, 0.026 - y - Math.max(0, x - 0.42) * 2.5, 0.015);
+  // Baker's score: a curved cut across the camera-facing side of the dome, its upper lip
+  // lifted into an "ear". The cut is the dome's section by a tilted plane, kept shallow.
+  const ex = sx / 0.225, ey = dy / 0.19, ez = z / 0.2;
+  const plane = -ex * 0.25 - ey * 0.6 + ez * 0.75 - 0.18;
+  const near = smoothstep01((0.04 - dome) / 0.04);
+  // The cut runs only part-way around, so it reads as a single curved ear, not a seam.
+  const cut = Math.max(Math.abs(plane) * 0.17 - 0.007, -(dome + 0.028), (Math.abs(ex + 0.05) - 0.62) * 0.2);
+  LOAF_GROOVE = cut;
+  d -= 0.012 * near * Math.exp(-((plane + 0.07) ** 2) / 0.002);
+  d = smax(d, -cut, 0.008);
   if (d < 0.04) d += 0.007 * (noise3(x * 22, y * 22, z * 22) - 0.5);
   return d;
 }
+
+function smoothstep01(t: number): number {
+  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+}
+
+// Toothpick pennant stuck in the dome, proclaiming "#1". Pole base, top, and pennant tip (board-local).
+export const FLAG_BASE = [0.15, 0.33, -0.03], FLAG_TOP = [0.09, 0.55, -0.02];
+export function flagLocal(x: number, y: number, z: number): number {
+  const pole = sdCapsule(x, y, z, FLAG_BASE[0], FLAG_BASE[1], FLAG_BASE[2], FLAG_TOP[0], FLAG_TOP[1], FLAG_TOP[2], 0.006);
+  // Pennant: a triangle in the pole's plane flying toward -x, with a gentle wave.
+  const px = x - FLAG_TOP[0], py = y - FLAG_TOP[1] + 0.06;
+  const wz = z - FLAG_TOP[2] - 0.012 * Math.sin(px * 28);
+  // Triangle with vertices (0, 0.06), (0, -0.06), (-0.22, 0).
+  const t = Math.max(px, Math.abs(py) - (0.06 + px * 0.273));
+  const tri = Math.max(t, Math.abs(wz) - 0.003) - 0.003;
+  MAT_FLAG = tri < pole ? 1 : 0;
+  return Math.min(pole, tri);
+}
+export let MAT_FLAG = 0;
 
 function boardLocal(x: number, y: number, z: number): number {
   const slab = sdRoundBox(x, y, z, 0.44, 0.025, 0.17, 0.016);
@@ -139,9 +167,11 @@ function robotHead(wx: number, wy: number, wz: number, best: number): number {
   if (ear < d) { d = ear; MAT = M.RED; }
   const knob = sdSphere(ax - 0.33, y, z, 0.03);
   if (knob < d) { d = knob; MAT = M.STEEL; }
-  const ant = sdCapsule(x, y, z, 0.07, 0.2, -0.02, 0.12, 0.38, -0.05, 0.011);
+  // Antenna, bent sideways where it met the board.
+  const ant = Math.min(sdCapsule(x, y, z, 0.07, 0.2, -0.02, 0.09, 0.27, -0.03, 0.011),
+    sdCapsule(x, y, z, 0.09, 0.27, -0.03, 0.22, 0.29, -0.04, 0.011));
   if (ant < d) { d = ant; MAT = M.STEEL; }
-  const bulb = sdSphere(x - 0.125, y - 0.405, z + 0.055, 0.034);
+  const bulb = sdSphere(x - 0.245, y - 0.29, z + 0.04, 0.03);
   if (bulb < d) { d = bulb; MAT = M.BULB; }
   return d;
 }
@@ -157,6 +187,8 @@ function boardGroup(wx: number, wy: number, wz: number, best: number): number {
   if (b < d) { d = b; MAT = M.BOARD; }
   const l = loafLocal(x, y, z);
   if (l < d) { d = l; MAT = M.BREAD; }
+  const f = flagLocal(x, y, z);
+  if (f < d) { d = f; MAT = MAT_FLAG ? M.FLAG : M.BOARD; }
   return d;
 }
 
@@ -215,8 +247,9 @@ export function map(x: number, y: number, z: number): number {
   if (bound(x, y, z, BOARD.o[0] + 0.05, BOARD.o[1] + 0.02, BOARD.o[2], 0.76) < d) d = boardGroup(x, y, z, d);
   for (let i = 0; i < CRUMBS.length; i++) {
     const c = CRUMBS[i];
-    const s = sdSphere(x - c[0], y - c[1], z - c[2], c[3]);
-    if (s < d) { d = s; MAT = M.BREAD; }
+    let s = sdSphere(x - c[0], y - c[1], z - c[2], c[3]);
+    if (s < 0.02) s += c[3] * 0.5 * (noise3(x * 140, y * 140, z * 140) - 0.5);
+    if (s < d) { d = s; MAT = M.CRUMB; }
   }
   d = props(x, y, z, d);
   return d;

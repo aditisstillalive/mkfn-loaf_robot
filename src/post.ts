@@ -34,6 +34,30 @@ function puffs(f: Frame, list: Puff[]) {
   }
 }
 
+// Steam curling up off the fresh loaf.
+export function steam(f: Frame) {
+  const [bx, by] = project(...toWorld(BOARD, 0.22, 0.36, 0.0));
+  for (let k = 0; k < 4; k++) {
+    const x0 = bx - 60 + k * 38 + rand(k, 30) * 12, len = 150 + rand(k, 31) * 90, ph = rand(k, 32) * 6;
+    for (let s = 0; s < len; s += 2) {
+      const t = s / len;
+      const cx = x0 + Math.sin(t * 7 + ph) * 16 * (0.3 + t) + t * 25;
+      const cy = by - 10 - s;
+      const r = 5 + t * 16;
+      const a = 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.3)) * (1 - t * 0.6);
+      const xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(W - 1, Math.ceil(cx + r));
+      const ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(H - 1, Math.ceil(cy + r));
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+        const d2 = ((x - cx) ** 2 + (y - cy) ** 2) / (r * r);
+        if (d2 >= 1) continue;
+        const w = a * (1 - d2) * (1 - d2);
+        const i = (y * W + x) * 3;
+        f.col[i] += (1.7 - f.col[i]) * w; f.col[i + 1] += (1.6 - f.col[i + 1]) * w; f.col[i + 2] += (1.45 - f.col[i + 2]) * w;
+      }
+    }
+  }
+}
+
 export function flourCloud(f: Frame) {
   const list: Puff[] = [];
   // Ground cloud kicked up around the feet, spreading to both sides.

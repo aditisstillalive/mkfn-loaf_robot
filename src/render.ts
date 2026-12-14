@@ -9,9 +9,9 @@ import { wall, counter, BG_R, BG_G, BG_B, BG_GLOW, CT_R, CT_G, CT_B, FLOUR_COV, 
 export const W = 1024, H = 1024;
 
 // ---- camera ----
-const CAM = [0.12, 0.84, 2.85];
-const TGT = [0.0, 0.8, 0.0];
-const TAN = 0.335;
+const CAM = [0.1, 1.32, 2.75];
+const TGT = [0.0, 0.78, 0.0];
+const TAN = 0.37;
 const fw = norm(TGT[0] - CAM[0], TGT[1] - CAM[1], TGT[2] - CAM[2]);
 const rt = norm(-fw[2], 0, fw[0]);
 const up = [rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2], rt[0] * fw[1] - rt[1] * fw[0]];

@@ -1,7 +1,7 @@
 // Surface materials: albedo, gloss, metalness, subsurface warmth, emission, and the flour layer.
 // The face screen draws Biscuit's expression: one big glowing eye squeezed into a proud happy arc,
 // cheek glow, a tiny smile, and a flour smudge across the glass.
-import { M, headLocal, boardLocalPt, loafLocal, LOAF_GROOVE, BAG } from "./scene.ts";
+import { M, headLocal, boardLocalPt, loafLocal, LOAF_GROOVE, BAG, FLAG_TOP } from "./scene.ts";
 import { fbm3, noise3, smoothstep } from "./noise.ts";
 
 export let AR = 0, AG = 0, AB = 0;     // albedo
@@ -29,6 +29,25 @@ function applyFlour(f: number) {
   if (f <= 0) return;
   AR = mix(AR, 0.97, f); AG = mix(AG, 0.95, f); AB = mix(AB, 0.91, f);
   SPEC *= 1 - f * 0.9; METAL *= 1 - f; SSS = mix(SSS, 0.25, f); SHEEN = mix(SHEEN, 0.15, f);
+}
+
+// "#1" lettered on the pennant: stroke segments in glyph units (height 1), drawn as soft lines.
+const GLYPHS: [number, number, number, number, number][] = [
+  // '#'
+  [-0.2, -0.5, -0.1, 0.5, -0.33], [0.15, -0.5, 0.25, 0.5, -0.33], [-0.45, 0.18, 0.5, 0.18, -0.33], [-0.5, -0.18, 0.45, -0.18, -0.33],
+  // '1'
+  [0.05, -0.5, 0.05, 0.5, 0.42], [0.05, 0.5, -0.28, 0.24, 0.42], [-0.25, -0.5, 0.35, -0.5, 0.42],
+];
+function flagText(px: number, py: number): number {
+  const h = 0.056, cx = -0.085;
+  const u = (px - cx) / h, v = py / h;
+  let d = 9;
+  for (const [ax, ay, bx, by, ox] of GLYPHS) {
+    const qx = u - ox - ax, qy = v - ay, sx = bx - ax, sy = by - ay;
+    const t = Math.max(0, Math.min(1, (qx * sx + qy * sy) / (sx * sx + sy * sy)));
+    d = Math.min(d, Math.hypot(qx - sx * t, qy - sy * t));
+  }
+  return smoothstep(0.13, 0.08, d);
 }
 
 // Biscuit's face, in screen-local coords (u right, v up, ~ +-0.21 x +-0.14).
@@ -119,16 +138,19 @@ export function surface(mat: number, x: number, y: number, z: number, nx: number
       const groove = LOAF_GROOVE;
       // Crust: deep caramel on top, golden on the flanks, darker where it sagged.
       const top = smoothstep(-0.2, 0.9, ny);
-      set(mix(0.5, 0.2, top), mix(0.21, 0.075, top), mix(0.055, 0.02, top), 0.25, 30, 0, 0.5);
+      set(mix(0.3, 0.12, top), mix(0.115, 0.042, top), mix(0.03, 0.012, top), 0.12, 18, 0, 0.5);
+      // Crackled crust: dark fissures in a cellular-looking pattern.
+      const crack = smoothstep(0.018, 0.0, Math.abs(noise3(lx * 40, ly * 40, lz * 40) - 0.5)) * smoothstep(0.3, 0.8, ny);
+      AR *= 1 - crack * 0.3; AG *= 1 - crack * 0.35; AB *= 1 - crack * 0.35;
       const blister = smoothstep(0.8, 0.86, noise3(lx * 45, ly * 45, lz * 45));
       AR *= 1 - blister * 0.35; AG *= 1 - blister * 0.4; AB *= 1 - blister * 0.4;
       const mott = 0.85 + 0.3 * fbm3(lx * 14, ly * 14, lz * 14, 3);
       AR *= mott; AG *= mott; AB *= mott;
       // The opened ear of the score: pale, crumb-coloured.
-      const ear = smoothstep(0.02, -0.004, groove);
+      const ear = smoothstep(0.006, -0.002, groove);
       AR = mix(AR, 0.93, ear); AG = mix(AG, 0.74, ear); AB = mix(AB, 0.42, ear);
       // A generous baker's dusting on the top, avoiding the score.
-      const f = smoothstep(0.6, 0.7, fbm3(lx * 9, ly * 9, lz * 9, 4) + (ny - 0.5) * 0.35) * (1 - ear) * 0.85;
+      const f = smoothstep(0.52, 0.66, fbm3(lx * 11, ly * 11, lz * 11, 4) + (ny - 0.55) * 0.5) * (1 - ear) * 0.9;
       applyFlour(f);
       SSS = 0.6;
       break;
@@ -140,6 +162,14 @@ export function surface(mat: number, x: number, y: number, z: number, nx: number
       applyFlour(dust(x, y, z, ny, 0.7, 10));
       break;
     }
+    case M.FLAG: {
+      set(0.72, 0.06, 0.05, 0.1, 20, 0, 0.3);
+      const [lx, ly] = boardLocalPt(x, y, z);
+      const ink = flagText(lx - FLAG_TOP[0], ly - FLAG_TOP[1] + 0.06);
+      AR = mix(AR, 0.95, ink); AG = mix(AG, 0.9, ink); AB = mix(AB, 0.8, ink);
+      break;
+    }
+    case M.CRUMB: set(0.42, 0.18, 0.05, 0.05, 10, 0, 0.4); applyFlour(dust(x, y, z, ny, 0.3, 40)); break;
     case M.FLOUR: set(0.97, 0.95, 0.91, 0.04, 6, 0, 0.35); FLOUR = 1; break;
     case M.PAPER: {
       set(0.7, 0.52, 0.32, 0.06, 10);
