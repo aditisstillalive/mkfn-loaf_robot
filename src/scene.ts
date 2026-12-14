@@ -15,7 +15,7 @@ export let MAT = 0;
 // Head tipped back and to one side: chin up, proud.
 export const HEAD = frame(0.0, 0.87, 0.03, 0.1, -0.2, 0.18);
 // Board hoisted overhead, dipping toward screen-right where the loaf is sliding off.
-export const BOARD = frame(0.02, 1.2, 0.14, 0.0, 0.1, -0.13);
+export const BOARD = frame(-0.06, 1.2, 0.14, 0.0, 0.1, -0.13);
 
 const SH_L: [number, number, number] = [-0.25, 0.53, 0.02];
 const SH_R: [number, number, number] = [0.25, 0.53, 0.02];
@@ -72,9 +72,9 @@ export function loafLocal(x: number, y: number, z: number): number {
   const sx = LEAN_C * qx - LEAN_S * qy + 0.13, dy = LEAN_S * qx + LEAN_C * qy - 0.17;
   const dome = sdEllipsoid(sx, dy, z, 0.225, 0.19, 0.2);
   // Lopsided: the leaning shoulder ballooned higher than the other...
-  const bulge = sdEllipsoid(sx - 0.09, dy - 0.055, z, 0.145, 0.14, 0.17);
+  const bulge = sdEllipsoid(sx - 0.1, dy - 0.07, z, 0.16, 0.15, 0.175);
   // ...and the overhang has slumped down over the board's edge.
-  const slump = sdEllipsoid(x - 0.46, y - 0.0, z - 0.005, 0.08, 0.1, 0.14);
+  const slump = sdEllipsoid(x - 0.47, y + 0.03, z - 0.005, 0.09, 0.13, 0.15);
   let d = smin(smin(dome, bulge, 0.06), slump, 0.08);
   // Flat bottom where it sits on the board.
   d = smax(d, 0.026 - y - Math.max(0, x - 0.42) * 2.5, 0.015);

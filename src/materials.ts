@@ -3,6 +3,7 @@
 // cheek glow, a tiny smile, and a flour smudge across the glass.
 import { M, headLocal, boardLocalPt, loafLocal, LOAF_GROOVE, BAG, FLAG_TOP } from "./scene.ts";
 import { fbm3, noise3, smoothstep } from "./noise.ts";
+import { inkAt } from "./lettering.ts";
 
 export let AR = 0, AG = 0, AB = 0;     // albedo
 export let SPEC = 0, POW = 1, METAL = 0, SSS = 0, SHEEN = 0;
@@ -31,37 +32,24 @@ function applyFlour(f: number) {
   SPEC *= 1 - f * 0.9; METAL *= 1 - f; SSS = mix(SSS, 0.25, f); SHEEN = mix(SHEEN, 0.15, f);
 }
 
-// "#1" lettered on the pennant: stroke segments in glyph units (height 1), drawn as soft lines.
-const GLYPHS: [number, number, number, number, number][] = [
-  // '#'
-  [-0.2, -0.5, -0.1, 0.5, -0.33], [0.15, -0.5, 0.25, 0.5, -0.33], [-0.45, 0.18, 0.5, 0.18, -0.33], [-0.5, -0.18, 0.45, -0.18, -0.33],
-  // '1'
-  [0.05, -0.5, 0.05, 0.5, 0.42], [0.05, 0.5, -0.28, 0.24, 0.42], [-0.25, -0.5, 0.35, -0.5, 0.42],
-];
+// "#1" lettered on the pennant, near the pole where it is widest.
 function flagText(px: number, py: number): number {
-  const h = 0.056, cx = -0.085;
-  const u = (px - cx) / h, v = py / h;
-  let d = 9;
-  for (const [ax, ay, bx, by, ox] of GLYPHS) {
-    const qx = u - ox - ax, qy = v - ay, sx = bx - ax, sy = by - ay;
-    const t = Math.max(0, Math.min(1, (qx * sx + qy * sy) / (sx * sx + sy * sy)));
-    d = Math.min(d, Math.hypot(qx - sx * t, qy - sy * t));
-  }
-  return smoothstep(0.13, 0.08, d);
+  const h = 0.056, cx = -0.083;
+  return inkAt((px - cx) / h, py / h, "#1", 0.75, 0.09);
 }
 
 // Biscuit's face, in screen-local coords (u right, v up, ~ +-0.21 x +-0.14).
 function face(u: number, v: number): void {
   // The eye: a thick glowing arch, squeezed shut with pride.
-  const cx = 0.0, cy = -0.03, R = 0.078;
+  const cx = 0.0, cy = -0.025, R = 0.09;
   let de: number;
   if (v >= cy) de = Math.abs(Math.hypot(u - cx, v - cy) - R);
   else de = Math.min(Math.hypot(u - (cx - R), v - cy), Math.hypot(u - (cx + R), v - cy));
-  const core = smoothstep(0.024, 0.016, de);
-  const halo = Math.exp(-(de * de) / 0.0016);
-  let r = 0.32 * core * 5 + 0.25 * halo * 1.6;
-  let g = 0.95 * core * 5 + 0.9 * halo * 1.6;
-  let b = 1.0 * core * 5 + 1.0 * halo * 1.6;
+  const core = smoothstep(0.03, 0.021, de);
+  const halo = Math.exp(-(de * de) / 0.0009);
+  let r = 0.32 * core * 5 + 0.25 * halo * 1.1;
+  let g = 0.95 * core * 5 + 0.9 * halo * 1.1;
+  let b = 1.0 * core * 5 + 1.0 * halo * 1.1;
   // Inner hot line of the arch.
   const hot = smoothstep(0.008, 0.0, de) * (v >= cy ? 1 : 0.4);
   r += hot * 4; g += hot * 4; b += hot * 3.5;
@@ -91,7 +79,7 @@ export function surface(mat: number, x: number, y: number, z: number, nx: number
       set(0.26, 0.6, 0.5, 0.55, 90, 0, 0.05);
       const chip = smoothstep(0.78, 0.82, noise3(x * 25, y * 25, z * 25)) * 0.25;
       AR -= chip * 0.2; AG -= chip * 0.3; AB -= chip * 0.3;
-      applyFlour(dust(x, y, z, ny, 0.5, 7));
+      applyFlour(dust(x, y, z, ny, y > 0.72 ? 0.78 : 0.5, 7));
       break;
     }
     case M.APRON: {
@@ -175,13 +163,16 @@ export function surface(mat: number, x: number, y: number, z: number, nx: number
       set(0.7, 0.52, 0.32, 0.06, 10);
       const m = BAG.m, o = BAG.o;
       const px = x - o[0], py = y - o[1], pz = z - o[2];
+      const lx = m[0] * px + m[1] * py + m[2] * pz;
       const ly = m[3] * px + m[4] * py + m[5] * pz;
-      // Red label band across the bag.
-      const band = smoothstep(0.012, 0.0, Math.abs(ly + 0.02) - 0.06);
-      AR = mix(AR, 0.78, band); AG = mix(AG, 0.16, band); AB = mix(AB, 0.12, band);
-      const wheat = smoothstep(0.012, 0.0, Math.abs(ly + 0.02) - 0.02) * smoothstep(0.6, 0.65, noise3(x * 50, y * 50, z * 50));
-      AR = mix(AR, 0.98, wheat); AG = mix(AG, 0.85, wheat); AB = mix(AB, 0.6, wheat);
-      applyFlour(dust(x, y, z, ny, 0.3, 9));
+      const lz = m[6] * px + m[7] * py + m[8] * pz;
+      // Red label on the side facing us, lettered FLOUR (reads left to right along -ly).
+      const face = smoothstep(0.05, 0.075, lz);
+      const label = face * smoothstep(0.008, 0.0, Math.max(Math.abs(ly - 0.075) - 0.11, Math.abs(lx) - 0.05));
+      AR = mix(AR, 0.72, label); AG = mix(AG, 0.1, label); AB = mix(AB, 0.08, label);
+      const ink = label * inkAt(-(ly - 0.075) / 0.042, lx / 0.042, "FLOUR", 0.9, 0.1);
+      AR = mix(AR, 0.97, ink); AG = mix(AG, 0.93, ink); AB = mix(AB, 0.85, ink);
+      applyFlour(dust(x, y, z, ny, 0.3, 9) * (1 - label * 0.7));
       break;
     }
     case M.CERAMIC: {

@@ -36,7 +36,7 @@ function puffs(f: Frame, list: Puff[]) {
 
 // Steam curling up off the fresh loaf.
 export function steam(f: Frame) {
-  const [bx, by] = project(...toWorld(BOARD, 0.22, 0.36, 0.0));
+  const [bx, by] = project(...toWorld(BOARD, 0.3, 0.4, 0.0));
   for (let k = 0; k < 4; k++) {
     const x0 = bx - 60 + k * 38 + rand(k, 30) * 12, len = 150 + rand(k, 31) * 90, ph = rand(k, 32) * 6;
     for (let s = 0; s < len; s += 2) {
@@ -44,7 +44,7 @@ export function steam(f: Frame) {
       const cx = x0 + Math.sin(t * 7 + ph) * 16 * (0.3 + t) + t * 25;
       const cy = by - 10 - s;
       const r = 5 + t * 16;
-      const a = 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.3)) * (1 - t * 0.6);
+      const a = 0.1 * Math.sin(Math.PI * Math.min(1, t * 1.3)) * (1 - t * 0.6);
       const xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(W - 1, Math.ceil(cx + r));
       const ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(H - 1, Math.ceil(cy + r));
       for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
