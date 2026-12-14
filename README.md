@@ -6,7 +6,7 @@
 
 Entry for the make.fun bounty [Loaf Achieved](https://make.fun/bounty/u-bryanphan-loaf-achieved-a-flour-dusted-robot-s-fd7d35c7).
 
-**Biscuit's first loaf.** A tiny mint-enamel kitchen robot has clearly lost a fight with a bag of flour. Its red apron carries a floury handprint, and its face screen is smudged white. It hoists its very first sourdough overhead on a maple board, with one glowing eye squeezed into a proud happy arc under a "#1" pennant. Meanwhile the lopsided boule tips off the low end of the board, slumping over the edge and shedding crumbs, with steam still rising. Flour hangs in the morning light of a warm, softly out-of-focus kitchen.
+**Biscuit's first loaf.** A tiny mint-enamel kitchen robot has clearly lost a fight with a bag of flour. Its red apron carries a floury handprint, and its face screen is smudged white. It hoists its very first sourdough overhead on a maple peel, one glowing eye squeezed into a proud squint above a beaming smile. Meanwhile the lopsided, crusty boule (raised ear, flour in its crackle, a "#1" pennant) tips off the low end of the peel, sagging heavily over the edge and shedding crumbs, with steam still rising. Flour hangs in the morning light of a warm, softly out-of-focus kitchen.
 
 ## How it is made
 
@@ -22,6 +22,6 @@ Entry for the make.fun bounty [Loaf Achieved](https://make.fun/bounty/u-bryanpha
 | `src/lettering.ts` | a small stroke font for the "#1" pennant and the FLOUR bag label |
 | `src/png.ts`, `src/noise.ts` | PNG encoder on `node:zlib`; value noise and fBm |
 
-Run it locally with `OUTPUT_DIR=./out node main.ts` (Node 22.18 or later). On a 2.5 GHz laptop core it takes about 20 s. Edge refinement stops at a 40 s deadline, so it always finishes inside the grader's 60 s.
+Run it locally with `OUTPUT_DIR=./out node main.ts` (Node 22.18 or later). On a 2.5 GHz laptop core it takes about 20–26 s. Edge refinement stops at a 40 s deadline, so it always finishes inside the grader's 60 s.
 
 MIT licensed.

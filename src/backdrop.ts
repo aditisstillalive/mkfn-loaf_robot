@@ -49,7 +49,8 @@ export function wall(x: number, y: number): void {
   if (win > 0) {
     const mull = Math.max(softRect(x, y, -0.97, 0.7, -0.9, 1.8, 0.03), softRect(x, y, -1.5, 1.22, -0.4, 1.28, 0.03));
     const sky = 1 - (y - 0.72) / 1.1;
-    let wr = 4.2 + 1.2 * sky, wg = 3.3 + 0.8 * sky, wb = 2.0 + 0.3 * sky;
+    // Kept a notch below blown-out so the peel's end reads against it.
+    let wr = 3.0 + 0.8 * sky, wg = 2.4 + 0.55 * sky, wb = 1.5 + 0.2 * sky;
     // Distant blurry tree shapes through the glass.
     const tree = smoothstep(0.45, 0.7, fbm2(x * 2.2 + 3, y * 2.2, 3)) * smoothstep(1.5, 1.0, y);
     wr = mix(wr, 1.6, tree * 0.5); wg = mix(wg, 1.7, tree * 0.5); wb = mix(wb, 0.8, tree * 0.5);
@@ -81,14 +82,15 @@ export function wall(x: number, y: number): void {
   r *= 1 - shelfShadow; g *= 1 - shelfShadow; b *= 1 - shelfShadow;
   // Copper pans hanging on a rail, catching the light.
   for (let i = 0; i < 3; i++) {
-    const cx = 0.38 + i * 0.36, cy = 1.72 - (i % 2) * 0.06, rad = 0.13 - i * 0.012;
+    // Hung off to the right, out from behind the loaf and its steam.
+    const cx = 1.02 + i * 0.32, cy = 1.72 - (i % 2) * 0.06, rad = 0.12 - i * 0.012;
     const pan = softDisc(x, y, cx, cy, rad, 0.03);
     const handle = softRect(x, y, cx - 0.018, cy + rad - 0.02, cx + 0.018, cy + rad + 0.16, 0.02);
     const cov = Math.max(pan, handle);
     if (cov > 0) {
       const spec = Math.exp(-(((x - cx + rad * 0.35) ** 2) + ((y - cy - rad * 0.35) ** 2)) / 0.003);
-      r = mix(r, 0.85 + 2.2 * spec, cov); g = mix(g, 0.42 + 1.4 * spec, cov); b = mix(b, 0.2 + 0.6 * spec, cov);
-      glow = Math.max(glow, spec * pan * 0.5);
+      r = mix(r, 0.6 + 1.1 * spec, cov); g = mix(g, 0.3 + 0.7 * spec, cov); b = mix(b, 0.14 + 0.3 * spec, cov);
+      glow = Math.max(glow, spec * pan * 0.25);
     }
   }
   // Bokeh: warm out-of-focus highlights (fairy lights around the window).

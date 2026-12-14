@@ -64,11 +64,12 @@ export function flourCloud(f: Frame) {
   const [fx, fy] = project(0, 0.04, 0.18);
   for (let i = 0; i < 46; i++) {
     const side = rand(i, 1) < 0.5 ? -1 : 1;
-    const spread = Math.pow(rand(i, 2), 0.8);
-    const x = fx + side * spread * 330;
-    const y = fy - 10 - rand(i, 3) * 70 * (1 - spread * 0.5) + spread * 18;
-    const r = 34 + rand(i, 4) * 60 * (1 - spread * 0.4);
-    list.push({ x, y, r, a: 0.1 + 0.16 * (1 - spread), lit: 0.95 + 0.2 * rand(i, 5) });
+    // Kept low and pushed out to the sides so the boots and apron stay crisp.
+    const spread = 0.35 + 0.65 * Math.pow(rand(i, 2), 0.8);
+    const x = fx + side * spread * 340;
+    const y = fy + 8 - rand(i, 3) * 30 * (1 - spread * 0.5) + spread * 14;
+    const r = 26 + rand(i, 4) * 42 * (1 - spread * 0.4);
+    list.push({ x, y, r, a: 0.06 + 0.1 * (1 - spread), lit: 0.95 + 0.2 * rand(i, 5) });
   }
   // A poof bursting off the drooping end of the loaf as it slides.
   const [lx, ly] = project(...toWorld(BOARD, 0.55, -0.05, 0.05));
@@ -83,13 +84,16 @@ export function flourCloud(f: Frame) {
     const x = fx + (rand(i, 20) - 0.5) * 860;
     const y = fy - Math.pow(rand(i, 21), 1.4) * 760;
     const r = 0.8 + rand(i, 22) * 2.2;
+    // Motes live in the window light; they fade out over the dark foreground counter.
     const bright = 0.9 + 1.6 * rand(i, 23);
+    const fade = smoothstep(H * 0.74, H * 0.6, y);
+    if (fade <= 0) continue;
     const x0 = Math.floor(x - r - 1), y0 = Math.floor(y - r - 1);
     for (let yy = y0; yy <= y0 + 2 * r + 2; yy++) {
       for (let xx = x0; xx <= x0 + 2 * r + 2; xx++) {
         if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
         const d = Math.hypot(xx + 0.5 - x, yy + 0.5 - y);
-        const a = smoothstep(r, r * 0.3, d) * 0.55;
+        const a = smoothstep(r, r * 0.3, d) * 0.55 * fade;
         if (a <= 0) continue;
         const k = (yy * W + xx) * 3;
         f.col[k] += (bright * 1.6 - f.col[k]) * a;

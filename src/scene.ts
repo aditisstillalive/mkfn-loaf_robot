@@ -73,11 +73,11 @@ export function loafLocal(x: number, y: number, z: number): number {
   const dome = sdEllipsoid(sx, dy, z, 0.225, 0.19, 0.2);
   // Lopsided: the leaning shoulder ballooned higher than the other...
   const bulge = sdEllipsoid(sx - 0.1, dy - 0.07, z, 0.16, 0.15, 0.175);
-  // ...and the overhang has slumped down over the board's edge.
-  const slump = sdEllipsoid(x - 0.47, y + 0.03, z - 0.005, 0.09, 0.13, 0.15);
-  let d = smin(smin(dome, bulge, 0.06), slump, 0.08);
-  // Flat bottom where it sits on the board.
-  d = smax(d, 0.026 - y - Math.max(0, x - 0.42) * 2.5, 0.015);
+  // ...and the whole overhang sags heavily down over the board's edge in one broad belly.
+  const slump = sdEllipsoid(x - 0.43, y + 0.005, z, 0.15, 0.13, 0.19);
+  let d = smin(smin(dome, bulge, 0.06), slump, 0.12);
+  // Flat bottom where it sits on the board, rolling gently over the edge.
+  d = smax(d, 0.026 - y - Math.max(0, x - 0.4) * 0.9, 0.03);
   // Baker's score: a curved cut across the camera-facing side of the dome, its upper lip
   // lifted into an "ear". The cut is the dome's section by a tilted plane, kept shallow.
   const ex = sx / 0.225, ey = dy / 0.19, ez = z / 0.2;
@@ -86,7 +86,9 @@ export function loafLocal(x: number, y: number, z: number): number {
   // The cut runs only part-way around, so it reads as a single curved ear, not a seam.
   const cut = Math.max(Math.abs(plane) * 0.17 - 0.007, -(dome + 0.028), (Math.abs(ex + 0.05) - 0.62) * 0.2);
   LOAF_GROOVE = cut;
-  d -= 0.012 * near * Math.exp(-((plane + 0.07) ** 2) / 0.002);
+  // Raised, slightly ragged ear along the upper lip of the cut.
+  const rag = 0.75 + 0.5 * noise3(x * 30, y * 30, z * 30);
+  d -= 0.02 * rag * near * Math.exp(-((plane + 0.065) ** 2) / 0.0018);
   d = smax(d, -cut, 0.008);
   if (d < 0.04) d += 0.007 * (noise3(x * 22, y * 22, z * 22) - 0.5);
   return d;
@@ -97,7 +99,7 @@ function smoothstep01(t: number): number {
 }
 
 // Toothpick pennant stuck in the dome, proclaiming "#1". Pole base, top, and pennant tip (board-local).
-export const FLAG_BASE = [0.15, 0.33, -0.03], FLAG_TOP = [0.09, 0.55, -0.02];
+export const FLAG_BASE = [0.15, 0.33, -0.03], FLAG_TOP = [0.1, 0.49, -0.02];
 export function flagLocal(x: number, y: number, z: number): number {
   const pole = sdCapsule(x, y, z, FLAG_BASE[0], FLAG_BASE[1], FLAG_BASE[2], FLAG_TOP[0], FLAG_TOP[1], FLAG_TOP[2], 0.006);
   // Pennant: a triangle in the pole's plane flying toward -x, with a gentle wave.
@@ -112,10 +114,10 @@ export function flagLocal(x: number, y: number, z: number): number {
 export let MAT_FLAG = 0;
 
 function boardLocal(x: number, y: number, z: number): number {
+  // One clean peel: a single slab with a thin dowel handle.
   const slab = sdRoundBox(x, y, z, 0.44, 0.025, 0.17, 0.016);
-  let handle = sdRoundBox(x + 0.52, y, z, 0.1, 0.025, 0.055, 0.022);
-  handle = Math.max(handle, -sdCylY(x + 0.55, y, z, 0.02, 0.1));
-  return Math.min(slab, handle);
+  const dowel = sdCapsule(x, y, z, -0.42, 0.0, 0.0, -0.6, 0.0, 0.0, 0.016);
+  return Math.min(slab, dowel);
 }
 
 // ---- robot body ----
@@ -134,7 +136,9 @@ function robotCore(x: number, y: number, z: number, best: number): number {
   let ap = Math.abs(sdEllipsoid(x, y - 0.4, z, 0.256, 0.236, 0.216)) - 0.006;
   ap = Math.max(ap, 0.02 - z);
   ap = Math.max(ap, y - 0.6, 0.15 - y);
-  const w = y > 0.44 ? 0.13 + (0.6 - y) * 0.25 : 0.27;
+  // Bib narrows smoothly into the skirt (no step at the waist).
+  const wb = smoothstep01((0.52 - y) / 0.16);
+  const w = 0.13 + (0.6 - y) * 0.25 + (0.27 - 0.13 - (0.6 - y) * 0.25) * wb;
   ap = Math.max(ap, ax - w);
   if (ap < d) { d = ap; MAT = M.APRON; }
   // Apron neck strap.
@@ -167,11 +171,11 @@ function robotHead(wx: number, wy: number, wz: number, best: number): number {
   if (ear < d) { d = ear; MAT = M.RED; }
   const knob = sdSphere(ax - 0.33, y, z, 0.03);
   if (knob < d) { d = knob; MAT = M.STEEL; }
-  // Antenna, bent sideways where it met the board.
-  const ant = Math.min(sdCapsule(x, y, z, 0.07, 0.2, -0.02, 0.09, 0.27, -0.03, 0.011),
-    sdCapsule(x, y, z, 0.09, 0.27, -0.03, 0.22, 0.29, -0.04, 0.011));
+  // Antenna, angled out to the side and forward, clear of the board overhead.
+  const ant = Math.min(sdCapsule(x, y, z, -0.08, 0.27, 0.04, -0.11, 0.32, 0.11, 0.011),
+    sdCapsule(x, y, z, -0.11, 0.32, 0.11, -0.13, 0.33, 0.19, 0.011));
   if (ant < d) { d = ant; MAT = M.STEEL; }
-  const bulb = sdSphere(x - 0.245, y - 0.29, z + 0.04, 0.03);
+  const bulb = sdSphere(x + 0.135, y - 0.335, z - 0.21, 0.03);
   if (bulb < d) { d = bulb; MAT = M.BULB; }
   return d;
 }
@@ -208,9 +212,9 @@ function props(x: number, y: number, z: number, best: number): number {
     bag = Math.max(bag, -sdRoundBox(lx, ly + 0.2, lz, 0.085, 0.09, 0.07, 0.02));
     if (bag < d) { d = bag; MAT = M.PAPER; }
     // Flour pouring out in a soft mound across the counter.
-    let fl = sdEllipsoid(x + 0.42, y, z + 0.2, 0.17, 0.065, 0.13);
-    fl = smin(fl, sdEllipsoid(x + 0.24, y, z + 0.08, 0.13, 0.035, 0.11), 0.06);
-    fl = smin(fl, sdEllipsoid(x + 0.52, y - 0.05, z + 0.26, 0.09, 0.07, 0.08), 0.05);
+    // Kept low and pushed back so the bag's FLOUR label stays fully readable.
+    let fl = sdEllipsoid(x + 0.38, y, z + 0.3, 0.17, 0.03, 0.12);
+    fl = smin(fl, sdEllipsoid(x + 0.2, y, z + 0.16, 0.14, 0.02, 0.1), 0.05);
     if (fl < 0.03) fl += 0.006 * (noise3(x * 30, y * 30, z * 30) - 0.5);
     if (fl < d) { d = fl; MAT = M.FLOUR; }
   }

@@ -41,32 +41,35 @@ function flagText(px: number, py: number): number {
 // Biscuit's face, in screen-local coords (u right, v up, ~ +-0.21 x +-0.14).
 function face(u: number, v: number): void {
   // The eye: a thick glowing arch, squeezed shut with pride.
-  const cx = 0.0, cy = -0.025, R = 0.09;
+  // Only the top of the arc is drawn (a squint), so it never closes into a ring with the smile.
+  const cx = 0.0, cy = 0.005, R = 0.06, LEG = 0.026;
+  const ex = Math.sqrt(R * R - LEG * LEG);
   let de: number;
-  if (v >= cy) de = Math.abs(Math.hypot(u - cx, v - cy) - R);
-  else de = Math.min(Math.hypot(u - (cx - R), v - cy), Math.hypot(u - (cx + R), v - cy));
-  const core = smoothstep(0.03, 0.021, de);
-  const halo = Math.exp(-(de * de) / 0.0009);
-  let r = 0.32 * core * 5 + 0.25 * halo * 1.1;
-  let g = 0.95 * core * 5 + 0.9 * halo * 1.1;
-  let b = 1.0 * core * 5 + 1.0 * halo * 1.1;
+  if (v >= cy + LEG && Math.abs(u - cx) <= ex * (v - cy) / LEG) de = Math.abs(Math.hypot(u - cx, v - cy) - R);
+  else de = Math.min(Math.hypot(u - (cx - ex), v - cy - LEG), Math.hypot(u - (cx + ex), v - cy - LEG));
+  const core = smoothstep(0.019, 0.012, de);
+  const halo = Math.exp(-(de * de) / 0.0004);
+  let r = 0.32 * core * 3.6 + 0.25 * halo * 0.6;
+  let g = 0.95 * core * 3.6 + 0.9 * halo * 0.6;
+  let b = 1.0 * core * 3.6 + 1.0 * halo * 0.6;
   // Inner hot line of the arch.
-  const hot = smoothstep(0.008, 0.0, de) * (v >= cy ? 1 : 0.4);
-  r += hot * 4; g += hot * 4; b += hot * 3.5;
-  // Pride sparkle above the eye.
-  const sx = u - 0.105, sy = v - 0.085;
-  const star = Math.max(0, 1 - Math.abs(sx) * 70) * Math.max(0, 1 - Math.abs(sy) * 14) +
-    Math.max(0, 1 - Math.abs(sy) * 70) * Math.max(0, 1 - Math.abs(sx) * 14);
+  const hot = smoothstep(0.005, 0.0, de) * (v >= cy ? 1 : 0.4);
+  r += hot * 2.5; g += hot * 2.5; b += hot * 2.2;
+  // Pride sparkle up and off to the side of the eye, clear of the arch.
+  const sx = u - 0.125, sy = v - 0.075;
+  const star = Math.max(0, 1 - Math.abs(sx) * 80) * Math.max(0, 1 - Math.abs(sy) * 24) +
+    Math.max(0, 1 - Math.abs(sy) * 80) * Math.max(0, 1 - Math.abs(sx) * 24);
   r += star * 4.5; g += star * 4.2; b += star * 3;
   // Rosy cheek glow, pushed up by the smile.
   const ch = Math.exp(-(((Math.abs(u) - 0.135) ** 2) / 0.0012 + ((v + 0.075) ** 2) / 0.0005));
   r += ch * 1.7; g += ch * 0.45; b += ch * 0.7;
-  // Tiny smile.
-  const my = -0.088, mr = 0.032;
+  // A big, beaming smile.
+  const my = -0.062, mr = 0.058;
   let dm = 1;
   if (v <= my) dm = Math.abs(Math.hypot(u, v - my) - mr);
-  const mouth = smoothstep(0.009, 0.004, dm);
-  r += mouth * 0.32 * 3; g += mouth * 0.95 * 3; b += mouth * 3;
+  else dm = Math.min(Math.hypot(u - mr, v - my), Math.hypot(u + mr, v - my));
+  const mouth = smoothstep(0.013, 0.007, dm);
+  r += mouth * 0.32 * 4.2; g += mouth * 0.95 * 4.2; b += mouth * 4.2;
   // Faint scanlines.
   const scan = 0.85 + 0.15 * Math.cos(v * 900);
   ER = r * scan; EG = g * scan; EB = b * scan;
@@ -125,22 +128,27 @@ export function surface(mat: number, x: number, y: number, z: number, nx: number
       loafLocal(lx, ly, lz);
       const groove = LOAF_GROOVE;
       // Crust: deep caramel on top, golden on the flanks, darker where it sagged.
-      const top = smoothstep(-0.2, 0.9, ny);
-      set(mix(0.3, 0.12, top), mix(0.115, 0.042, top), mix(0.03, 0.012, top), 0.12, 18, 0, 0.5);
+      const top = smoothstep(0.0, 0.8, ny);
+      // Matte golden-tan flanks deepening to a dark caramel crown.
+      set(mix(0.4, 0.15, top), mix(0.18, 0.055, top), mix(0.045, 0.014, top), 0.05, 10, 0, 0.12);
       // Crackled crust: dark fissures in a cellular-looking pattern.
       const crack = smoothstep(0.018, 0.0, Math.abs(noise3(lx * 40, ly * 40, lz * 40) - 0.5)) * smoothstep(0.3, 0.8, ny);
       AR *= 1 - crack * 0.3; AG *= 1 - crack * 0.35; AB *= 1 - crack * 0.35;
-      const blister = smoothstep(0.8, 0.86, noise3(lx * 45, ly * 45, lz * 45));
-      AR *= 1 - blister * 0.35; AG *= 1 - blister * 0.4; AB *= 1 - blister * 0.4;
+      // Tiny crust blisters: fine and faint, so they read as texture rather than spots.
+      const blister = smoothstep(0.78, 0.86, noise3(lx * 110, ly * 110, lz * 110));
+      AR *= 1 - blister * 0.15; AG *= 1 - blister * 0.2; AB *= 1 - blister * 0.2;
       const mott = 0.85 + 0.3 * fbm3(lx * 14, ly * 14, lz * 14, 3);
       AR *= mott; AG *= mott; AB *= mott;
       // The opened ear of the score: pale, crumb-coloured.
       const ear = smoothstep(0.006, -0.002, groove);
-      AR = mix(AR, 0.93, ear); AG = mix(AG, 0.74, ear); AB = mix(AB, 0.42, ear);
-      // A generous baker's dusting on the top, avoiding the score.
-      const f = smoothstep(0.52, 0.66, fbm3(lx * 11, ly * 11, lz * 11, 4) + (ny - 0.55) * 0.5) * (1 - ear) * 0.9;
+      AR = mix(AR, 0.8, ear); AG = mix(AG, 0.52, ear); AB = mix(AB, 0.22, ear);
+      // Fine flour settled in the crevices: the crackle fissures, the lip of the score, and a
+      // light sifted speckle on the crown, rather than blotches.
+      const lip = smoothstep(0.03, 0.008, groove) * (1 - ear);
+      const sift = smoothstep(0.55, 0.8, noise3(lx * 90, ly * 90, lz * 90)) * smoothstep(0.2, 0.9, ny);
+      const f = Math.min(0.85, crack * 0.8 + lip * 0.3 + sift * 0.55) * (1 - ear);
       applyFlour(f);
-      SSS = 0.6;
+      SSS = 0.1;
       break;
     }
     case M.BOARD: {
