@@ -81,14 +81,17 @@ export function loafLocal(x: number, y: number, z: number): number {
   // Baker's score: a curved cut across the camera-facing side of the dome, its upper lip
   // lifted into an "ear". The cut is the dome's section by a tilted plane, kept shallow.
   const ex = sx / 0.225, ey = dy / 0.19, ez = z / 0.2;
-  const plane = -ex * 0.25 - ey * 0.6 + ez * 0.75 - 0.18;
+  // The plane is warped a little so the slash curves like a hand-cut score.
+  const plane = -ex * 0.25 - ey * 0.6 + ez * 0.75 - 0.18 + 0.05 * Math.sin(ex * 2.6 + 0.4);
   const near = smoothstep01((0.04 - dome) / 0.04);
-  // The cut runs only part-way around, so it reads as a single curved ear, not a seam.
-  const cut = Math.max(Math.abs(plane) * 0.17 - 0.007, -(dome + 0.028), (Math.abs(ex + 0.05) - 0.62) * 0.2);
+  // The cut runs only part-way around, so it reads as a single curved ear, not a seam. Its depth
+  // and width taper to nothing toward both ends, so the slash pinches shut instead of ending square.
+  const taper = 1 - smoothstep01((Math.abs(ex + 0.05) - 0.2) / 0.42);
+  const cut = Math.max(Math.abs(plane) * 0.17 - 0.007 * taper, -(dome + 0.028 * taper), (Math.abs(ex + 0.05) - 0.62) * 0.2);
   LOAF_GROOVE = cut;
   // Raised, slightly ragged ear along the upper lip of the cut.
   const rag = 0.75 + 0.5 * noise3(x * 30, y * 30, z * 30);
-  d -= 0.02 * rag * near * Math.exp(-((plane + 0.065) ** 2) / 0.0018);
+  d -= 0.02 * rag * taper * near * Math.exp(-((plane + 0.065) ** 2) / 0.0018);
   d = smax(d, -cut, 0.008);
   if (d < 0.04) d += 0.007 * (noise3(x * 22, y * 22, z * 22) - 0.5);
   return d;
@@ -171,12 +174,6 @@ function robotHead(wx: number, wy: number, wz: number, best: number): number {
   if (ear < d) { d = ear; MAT = M.RED; }
   const knob = sdSphere(ax - 0.33, y, z, 0.03);
   if (knob < d) { d = knob; MAT = M.STEEL; }
-  // Antenna, angled out to the side and forward, clear of the board overhead.
-  const ant = Math.min(sdCapsule(x, y, z, -0.08, 0.27, 0.04, -0.11, 0.32, 0.11, 0.011),
-    sdCapsule(x, y, z, -0.11, 0.32, 0.11, -0.13, 0.33, 0.19, 0.011));
-  if (ant < d) { d = ant; MAT = M.STEEL; }
-  const bulb = sdSphere(x + 0.135, y - 0.335, z - 0.21, 0.03);
-  if (bulb < d) { d = bulb; MAT = M.BULB; }
   return d;
 }
 
